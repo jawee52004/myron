@@ -17,6 +17,9 @@
   </div>
   
   <script>
+  let movingLeft = false;
+  let movingRight = false;
+  let wantToJump = false;
   let health = 100; // starts at 100%
   const healthBar = document.getElementById('health-bar');
   const player = document.getElementById('player');
@@ -69,57 +72,70 @@
   }
 
   function updatePosition() {
-    const { maxX, maxY } = getMax();
+  const { maxX, maxY } = getMax();
 
-    velocityY += gravity;
-    let nextY = y + velocityY;
-
-    // Platform collision (landing)
-    if (isLandingOnPlatform(x, y, velocityY)) {
-      nextY = getPlatformRect().top - player.offsetHeight;
-      velocityY = 0;
-      isJumping = false;
-    }
-
-    // Floor collision
-    if (nextY > maxY) {
-      nextY = maxY;
-      velocityY = 0;
-      isJumping = false;
-    }
-
-    // Ceiling collision
-    if (nextY < 0) {
-      nextY = 0;
-      velocityY = 0;
-    }
-
-    // Wall collision
-    x = Math.max(0, Math.min(x, maxX));
-    y = nextY;
-
-    player.style.left = x + 'px';
-    player.style.top = y + 'px';
-    requestAnimationFrame(updatePosition);
+  // Smooth movement
+  if (movingRight) {
+    x = Math.min(x + step * 0.2, maxX);
+  }
+  if (movingLeft) {
+    x = Math.max(x - step * 0.2, 0);
+  }
+  if (
+    wantToJump &&
+    !isJumping &&
+    (isStandingOnPlatform(x, y) || y >= getMax().maxY)
+  ) {
+    velocityY = -jumpStrength;
+    isJumping = true;
   }
 
+  velocityY += gravity;
+  let nextY = y + velocityY;
+
+  // Platform collision (landing)
+  if (isLandingOnPlatform(x, y, velocityY)) {
+    nextY = getPlatformRect().top - player.offsetHeight;
+    velocityY = 0;
+    isJumping = false;
+  }
+
+  // Floor collision
+  if (nextY > maxY) {
+    nextY = maxY;
+    velocityY = 0;
+    isJumping = false;
+    alert("Game Over! You fell.");
+    location.reload(); // restart
+    return; // stop further updates
+  }
+
+  // Ceiling collision
+  if (nextY < 0) {
+    nextY = 0;
+    velocityY = 0;
+  }
+
+  // Wall collision
+  x = Math.max(0, Math.min(x, maxX));
+  y = nextY;
+
+  player.style.left = x + 'px';
+  player.style.top = y + 'px';
+  requestAnimationFrame(updatePosition);
+}
+
   document.addEventListener('keydown', function(e) {
-    const { maxX } = getMax();
-    if (e.key === 'ArrowRight') {
-      x = Math.min(x + step, maxX);
-    }
-    if (e.key === 'ArrowLeft') {
-      x = Math.max(x - step, 0);
-    }
-    if (
-      e.key === 'ArrowUp' &&
-      !isJumping &&
-      (isStandingOnPlatform(x, y) || y >= getMax().maxY)
-    ) {
-      velocityY = -jumpStrength;
-      isJumping = true;
-    }
-  });
+  if (e.key === 'ArrowRight') movingRight = true;
+  if (e.key === 'ArrowLeft') movingLeft = true;
+  if (e.key === 'ArrowUp') wantToJump = true;
+});
+
+document.addEventListener('keyup', function(e) {
+  if (e.key === 'ArrowRight') movingRight = false;
+  if (e.key === 'ArrowLeft') movingLeft = false;
+  if (e.key === 'ArrowUp') wantToJump = false;
+});
 
   window.addEventListener('resize', () => {
     const { maxX, maxY } = getMax();
