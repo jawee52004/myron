@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Simple Move Game</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="myron.png">
+</head>
+<body>
+  <h2>Move the icon with Arrow Keys</h2>
+  <div id="player"></div>
+  <div id="platform"></div>
+  <!-- Add inside <body> before your <script> -->
+  <div id="bullets"></div>
+  <div id="health-container">
+  <div id="health-bar"></div>
+  </div>
+  
+  <script>
+  let health = 100; // starts at 100%
+  const healthBar = document.getElementById('health-bar');
+  const player = document.getElementById('player');
+  const platform = document.getElementById('platform');
+  const platformTopOffset = platform.offsetHeight * 0.13;
+  let x = 0;
+  let y = 0;
+  const step = 20;
+  let velocityY = 0;
+  const gravity = 0.8;
+  const jumpStrength = 25;
+  let isJumping = false;
+
+  function getPlatformRect() {
+  const platformTopOffset = platform.offsetHeight * 0.13;
+  const left = platform.offsetLeft - platform.offsetWidth / 2;
+  const top = platform.offsetTop - platform.offsetHeight / 2 + platformTopOffset;
+  return {
+    left: left,
+    right: left + platform.offsetWidth,
+    top: top,
+    bottom: top + platform.offsetHeight
+  };
+}
+  function getMax() {
+    return {
+      maxX: window.innerWidth - player.offsetWidth,
+      maxY: window.innerHeight - player.offsetHeight
+    };
+  }
+
+  function isLandingOnPlatform(px, py, vy) {
+    const platRect = getPlatformRect();
+    return (
+      vy > 0 &&
+      py + player.offsetHeight <= platRect.top &&
+      py + player.offsetHeight + vy >= platRect.top &&
+      px + player.offsetWidth > platRect.left &&
+      px < platRect.right
+    );
+  }
+
+  function isStandingOnPlatform(px, py) {
+    const platRect = getPlatformRect();
+    return (
+      Math.abs(py + player.offsetHeight - platRect.top) <= gravity + 2 &&
+      px + player.offsetWidth > platRect.left &&
+      px < platRect.right
+    );
+  }
+
+  function updatePosition() {
+    const { maxX, maxY } = getMax();
+
+    velocityY += gravity;
+    let nextY = y + velocityY;
+
+    // Platform collision (landing)
+    if (isLandingOnPlatform(x, y, velocityY)) {
+      nextY = getPlatformRect().top - player.offsetHeight;
+      velocityY = 0;
+      isJumping = false;
+    }
+
+    // Floor collision
+    if (nextY > maxY) {
+      nextY = maxY;
+      velocityY = 0;
+      isJumping = false;
+    }
+
+    // Ceiling collision
+    if (nextY < 0) {
+      nextY = 0;
+      velocityY = 0;
+    }
+
+    // Wall collision
+    x = Math.max(0, Math.min(x, maxX));
+    y = nextY;
+
+    player.style.left = x + 'px';
+    player.style.top = y + 'px';
+    requestAnimationFrame(updatePosition);
+  }
+
+  document.addEventListener('keydown', function(e) {
+    const { maxX } = getMax();
+    if (e.key === 'ArrowRight') {
+      x = Math.min(x + step, maxX);
+    }
+    if (e.key === 'ArrowLeft') {
+      x = Math.max(x - step, 0);
+    }
+    if (
+      e.key === 'ArrowUp' &&
+      !isJumping &&
+      (isStandingOnPlatform(x, y) || y >= getMax().maxY)
+    ) {
+      velocityY = -jumpStrength;
+      isJumping = true;
+    }
+  });
+
+  window.addEventListener('resize', () => {
+    const { maxX, maxY } = getMax();
+    x = Math.min(x, maxX);
+    y = Math.min(y, maxY);
+    player.style.left = x + 'px';
+    player.style.top = y + 'px';
+  });
+
+  // Spawn player centered on the platform
+  function spawnOnPlatform() {
+  // Account for translate(-50%, -50%) centering
+  const left = platform.offsetLeft - platform.offsetWidth / 2;
+  x = Math.round(left + platform.offsetWidth / 2 - player.offsetWidth / 2);
+  y = Math.round(platform.offsetTop - platform.offsetHeight / 2 + platformTopOffset - player.offsetHeight);
+  velocityY = 0;
+  isJumping = false;
+  player.style.left = x + 'px';
+  player.style.top = y + 'px';
+}
+
+let platformRect;
+
+function cachePlatformRect() {
+  const topOffset = platform.offsetHeight * 0.13;
+  const left = platform.offsetLeft - platform.offsetWidth / 2;
+  const top = platform.offsetTop - platform.offsetHeight / 2 + topOffset;
+  platformRect = {
+    left: left,
+    right: left + platform.offsetWidth,
+    top: top,
+    bottom: top + platform.offsetHeight
+  };
+}
+
+function getPlatformRect() {
+  return platformRect;
+}
+
+window.onload = () => {
+  cachePlatformRect();
+  spawnOnPlatform();
+  updatePosition();
+};
+
+const bulletsContainer = document.getElementById('bullets');
+let bulletSpeed = 6;       // starts slow
+let bulletInterval = 3000; // starts with longer delay
+
+function increaseDifficulty() {
+  // Increase bullet speed
+  bulletSpeed += 0.5; 
+
+  // Spawn bullets more often (min 500ms)
+  bulletInterval = Math.max(500, bulletInterval - 200);
+
+  // Restart bullet spawning with new interval
+  clearInterval(bulletTimer);
+  bulletTimer = setInterval(spawnBullet, bulletInterval);
+}
+
+function spawnBullet() {
+  const bullet = document.createElement('div');
+  bullet.classList.add('bullet');
+
+  // Randomly decide horizontal (from right) or vertical (from top)
+  const isHorizontal = Math.random() < 0.5;
+
+  if (isHorizontal) {
+    // Always spawn from right, move left
+    bullet.style.top = Math.random() * (window.innerHeight - 30) + 'px';
+    bullet.style.left = window.innerWidth + 'px';
+    bullet.dataset.dir = 'left';
+    bullet.style.backgroundImage = "url('bullet_h.png')";
+  } else {
+    // Always spawn from top, move down
+    bullet.style.left = Math.random() * (window.innerWidth - 30) + 'px';
+    bullet.style.top = '-30px';
+    bullet.dataset.dir = 'down';
+    bullet.style.backgroundImage = "url('bullet_v.png')";
+  }
+
+  bulletsContainer.appendChild(bullet);
+}
+
+// Move bullets
+function moveBullets() {
+  const bullets = document.querySelectorAll('.bullet');
+  const playerRect = player.getBoundingClientRect();
+
+  bullets.forEach(bullet => {
+    let left = parseFloat(bullet.style.left);
+    let top = parseFloat(bullet.style.top);
+
+    // Movement
+    switch (bullet.dataset.dir) {
+      case 'right':
+        left += bulletSpeed;
+        if (left > window.innerWidth) bullet.remove();
+        break;
+      case 'left':
+        left -= bulletSpeed;
+        if (left < -30) bullet.remove();
+        break;
+      case 'down':
+        top += bulletSpeed;
+        if (top > window.innerHeight) bullet.remove();
+        break;
+      case 'up':
+        top -= bulletSpeed;
+        if (top < -30) bullet.remove();
+        break;
+    }
+
+    bullet.style.left = left + 'px';
+    bullet.style.top = top + 'px';
+
+    // Collision detection
+    const bulletRect = bullet.getBoundingClientRect();
+    if (
+      playerRect.left < bulletRect.right &&
+      playerRect.right > bulletRect.left &&
+      playerRect.top < bulletRect.bottom &&
+      playerRect.bottom > bulletRect.top
+    ) {
+      bullet.remove(); // remove bullet when hit
+      takeDamage(10); // lose 10 health
+    }
+  });
+
+  requestAnimationFrame(moveBullets);
+}
+
+
+function takeDamage(amount) {
+  health -= amount;
+  if (health < 0) health = 0;
+  healthBar.style.width = health + "%";
+
+  // Change player icon to "hit" state
+  player.style.backgroundImage = "url('hit.png')";
+
+  // Revert back to normal after 0.8 seconds
+  setTimeout(() => {
+    player.style.backgroundImage = "url('myron.png')";
+  }, 800);
+
+  if (health === 0) {
+    alert("Game Over!");
+    location.reload(); // restart
+  }
+}
+
+// Start bullet spawning and movement
+let bulletTimer = setInterval(spawnBullet, bulletInterval);
+moveBullets();
+
+// Every 10 seconds, make the game harder
+setInterval(increaseDifficulty, 10000);
+
+</script>
+  <p>Use the arrow keys to move the icon. Press 'Up' to jump.</p>
+  <p>Note: The icon will fall due to gravity and can jump.</p>
+</body>
+</html>
