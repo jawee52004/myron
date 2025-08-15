@@ -278,14 +278,18 @@ function takeDamage(amount) {
   // Change player icon to "hit" state
   player.style.backgroundImage = "url('hit.png')";
 
-  // Revert back to normal after 0.8 seconds
-  setTimeout(() => {
-    player.style.backgroundImage = "url('myron.png')";
-  }, 800);
-
-  if (health === 0) {
-    alert("Game Over!");
-    location.reload(); // restart
+  // Revert back to normal after 0.8 seconds, unless dead
+  if (health > 0) {
+    setTimeout(() => {
+      player.style.backgroundImage = "url('myron.png')";
+    }, 800);
+  } else {
+    // Change to dead icon and then show game over
+    player.style.backgroundImage = "url('meong.png')";
+    setTimeout(() => {
+      alert("Game Over!");
+      location.reload(); // restart
+    }, 800);
   }
 }
 
