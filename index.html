@@ -11,6 +11,7 @@
   <div id="platform"></div>
   <!-- Add inside <body> before your <script> -->
   <div id="bullets"></div>
+  <div id="cherry"></div>
   <div id="health-container">  
   <div id="health-bar"></div>
   </div>
@@ -339,8 +340,11 @@ window.onload = () => {
 };
 
 const bulletsContainer = document.getElementById('bullets');
+const cherryContainer = document.getElementById('cherry');
 let bulletSpeed = 6;       // starts slow
 let bulletInterval = 3000; // starts with longer delay
+let cherrySpeed = 3;
+let cherryInterval = 8000; // spawn cherry every 8 seconds
 
 function increaseDifficulty() {
   difficulty++;
@@ -378,6 +382,65 @@ function spawnBullet() {
   }
 
   bulletsContainer.appendChild(bullet);
+}
+
+function spawnCherry() {
+  const cherry = document.createElement('div');
+  cherry.classList.add('cherry');
+
+  // Spawn from left, move right
+  cherry.style.top = Math.random() * (window.innerHeight - 30) + 'px';
+  cherry.style.left = '-30px';
+  cherry.dataset.dir = 'right';
+  cherry.style.backgroundImage = "url('cherry.png')";
+
+  cherryContainer.appendChild(cherry);
+}
+
+function moveCherries() {
+  const cherries = document.querySelectorAll('.cherry');
+
+  cherries.forEach(cherry => {
+    let left = parseFloat(cherry.style.left);
+    let top = parseFloat(cherry.style.top);
+
+    // Movement
+    switch (cherry.dataset.dir) {
+      case 'right':
+        left += cherrySpeed;
+        if (left > window.innerWidth) cherry.remove();
+        break;
+    }
+
+    cherry.style.left = left + 'px';
+    cherry.style.top = top + 'px';
+
+    // Collision detection
+    const cherryRect = cherry.getBoundingClientRect();
+    const iconRect = player.getBoundingClientRect();
+    const hitboxMarginX = iconRect.width * 0.1;
+    const hitboxMarginY = iconRect.height * 0.1;
+    const playerRect = {
+      left: iconRect.left + hitboxMarginX,
+      right: iconRect.right - hitboxMarginX,
+      top: iconRect.top + hitboxMarginY,
+      bottom: iconRect.bottom - hitboxMarginY
+    };
+
+    if (
+      playerRect.left < cherryRect.right &&
+      playerRect.right > cherryRect.left &&
+      playerRect.top < cherryRect.bottom &&
+      playerRect.bottom > cherryRect.top
+    ) {
+      cherry.remove(); // remove cherry when collected
+      health += 15; // gain 15 health
+      if (health > 100) health = 100; // max health is 100
+      healthBar.style.width = health + "%";
+    }
+  });
+
+  requestAnimationFrame(moveCherries);
 }
 
 // Move bullets
@@ -460,6 +523,9 @@ function takeDamage(amount) {
 // Start bullet spawning and movement
 let bulletTimer = setInterval(spawnBullet, bulletInterval);
 moveBullets();
+
+let cherryTimer = setInterval(spawnCherry, cherryInterval);
+moveCherries();
 
 // Every 10 seconds, make the game harder
 setInterval(increaseDifficulty, 10000);
