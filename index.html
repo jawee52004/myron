@@ -7,31 +7,77 @@
   <link rel="icon" href="myron.png">
 </head>
 <body>
-  <h2>Move the icon with Arrow Keys</h2>
   <div id="player"></div>
   <div id="platform"></div>
   <!-- Add inside <body> before your <script> -->
   <div id="bullets"></div>
-  <div id="health-container">
+  <div id="health-container">  
   <div id="health-bar"></div>
   </div>
+  <div id="difficulty"></div>
   
   <script>
   let movingLeft = false;
   let movingRight = false;
   let wantToJump = false;
+  let isJumpAnimating = false;
+  let isRightAnimating = false;
+  let isLeftAnimating = false;
   let health = 100; // starts at 100%
+  let difficulty = 1; // starts at level 1
+
+  
+
+
   const healthBar = document.getElementById('health-bar');
+  const difficultyDisplay = document.getElementById('difficulty');
+  difficultyDisplay.textContent = "Difficulty Level: " + difficulty;
   const player = document.getElementById('player');
   const platform = document.getElementById('platform');
   const platformTopOffset = platform.offsetHeight * 0.13;
+  
+
   let x = 0;
   let y = 0;
+
   const step = 20;
   let velocityY = 0;
   const gravity = 0.8;
-  const jumpStrength = 25;
+  const jumpStrength = 17;
+
   let isJumping = false;
+  let isGoingRight = false;
+  let isGoingLeft = false;
+
+  let jumpFrameIndex = 0;
+  let rightFrameIndex = 0;
+  let leftFrameIndex = 0;
+
+  let jumpAnimInterval = null;
+  let rightAnimInterval = null;
+  let leftAnimInterval = null;
+
+  const jumpFrames = [
+    {src: "char/jump-4.png", width: 100, height: 100},
+    {src: "char/jump-4.png", width: 100, height: 100},
+    {src: "char/jump-4.png", width: 100, height: 100},
+  ];
+
+  const rightFrames = [
+    {src: "char/right-1.png", width: 100, height: 100},
+    {src: "char/right-2.png", width: 100, height: 100},
+    {src: "char/right-3.png", width: 100, height: 100},
+    {src: "char/right-4.png", width: 100, height: 100},
+    {src: "char/right-5.png", width: 100, height: 100},
+  ];
+
+  const leftFrames = [
+    {src: "char/left-1.png", width: 100, height: 100},
+    {src: "char/left-2.png", width: 100, height: 100},
+    {src: "char/left-3.png", width: 100, height: 100},
+    {src: "char/left-4.png", width: 100, height: 100},
+    {src: "char/left-5.png", width: 100, height: 100},
+  ];
 
   function getPlatformRect() {
   const platformTopOffset = platform.offsetHeight * 0.13;
@@ -97,7 +143,18 @@
   if (isLandingOnPlatform(x, y, velocityY)) {
     nextY = getPlatformRect().top - player.offsetHeight;
     velocityY = 0;
+    clearInterval(jumpAnimInterval);
+    jumpAnimInterval = null;
     isJumping = false;
+    // After landing: if still moving right, go back to right animation
+  if (movingRight) {
+    startRightAnimation();
+  } else if (movingLeft) {
+    startLeftAnimation();
+  } 
+  else {
+    player.style.backgroundImage = "url('char/idle-1.png')";
+  }
   }
 
   // Floor collision
@@ -126,16 +183,54 @@
 }
 
   document.addEventListener('keydown', function(e) {
-  if (e.key === 'ArrowRight') movingRight = true;
-  if (e.key === 'ArrowLeft') movingLeft = true;
-  if (e.key === 'ArrowUp') wantToJump = true;
+  if (e.key === 'ArrowRight') {
+    movingRight = true;
+    if(!isRightAnimating && !isJumping) {
+      startRightAnimation();
+    }
+  }
+  if (e.key === 'ArrowLeft') {
+    movingLeft = true;
+    if(!isLeftAnimating && !isJumping) {
+      startLeftAnimation();
+    }
+  }
+  if (e.key === 'ArrowUp') {
+    wantToJump = true;
+    if (!isJumping){
+      clearInterval(rightAnimInterval);
+      rightAnimInterval = null;
+      isRightAnimating = false;
+      clearInterval(leftAnimInterval);
+      leftAnimInterval = null;
+      isLeftAnimating = false;
+      startJumpAnimation();
+    }
+  }
 });
 
 document.addEventListener('keyup', function(e) {
-  if (e.key === 'ArrowRight') movingRight = false;
-  if (e.key === 'ArrowLeft') movingLeft = false;
+  if (e.key === 'ArrowRight') {
+    movingRight = false;
+    clearInterval(rightAnimInterval);
+    rightAnimInterval = null;
+    isRightAnimating = false;
+    if (!isJumping) {
+      player.style.backgroundImage = "url('char/idle-1.png')";
+    }
+  }
+  if (e.key === 'ArrowLeft') {
+    movingLeft = false;
+    clearInterval(leftAnimInterval);
+    leftAnimInterval = null;
+    isLeftAnimating = false;
+    if(!isJumping){
+      player.style.backgroundImage = "url('char/idle-1.png')";
+    }
+  }
   if (e.key === 'ArrowUp') wantToJump = false;
 });
+
 
   window.addEventListener('resize', () => {
     const { maxX, maxY } = getMax();
@@ -144,6 +239,68 @@ document.addEventListener('keyup', function(e) {
     player.style.left = x + 'px';
     player.style.top = y + 'px';
   });
+
+function startLeftAnimation() {
+  if (isLeftAnimating) return; // already animating
+  isLeftAnimating = true;
+  leftFrameIndex = 0;
+
+  let leftFrame = leftFrames[leftFrameIndex];
+  player.style.backgroundImage = `url('${leftFrame.src}')`;
+  player.style.width = leftFrame.width + "px";
+  player.style.height = leftFrame.height + "px";
+
+  leftAnimInterval = setInterval(() => {
+    leftFrameIndex = (leftFrameIndex + 1) % leftFrames.length;
+    leftFrame = leftFrames[leftFrameIndex];
+
+    player.style.backgroundImage = `url('${leftFrame.src}')`;
+    player.style.width = leftFrame.width + "px";
+    player.style.height = leftFrame.height + "px";
+  }, 30); // 100ms per frame (adjust speed as needed)
+
+}  
+
+function startRightAnimation() {
+  if (isRightAnimating) return; // already animating
+  isRightAnimating = true;
+  rightFrameIndex = 0;
+
+  let rightFrame = rightFrames[rightFrameIndex];
+  player.style.backgroundImage = `url('${rightFrame.src}')`;
+  player.style.width = rightFrame.width + "px";
+  player.style.height = rightFrame.height + "px";
+
+  rightAnimInterval = setInterval(() => {
+    rightFrameIndex = (rightFrameIndex + 1) % rightFrames.length;
+    rightFrame = rightFrames[rightFrameIndex];
+
+    player.style.backgroundImage = `url('${rightFrame.src}')`;
+    player.style.width = rightFrame.width + "px";
+    player.style.height = rightFrame.height + "px";
+  }, 30); // 100ms per frame (adjust speed as needed)
+
+}
+
+function startJumpAnimation() {
+  if (jumpAnimInterval) return; // already animating
+  isJumpAnimating = true;
+  jumpFrameIndex = 0;
+
+  let frame = jumpFrames[jumpFrameIndex];
+  player.style.backgroundImage = `url('${frame.src}')`;
+  player.style.width = frame.width + "px";
+  player.style.height = frame.height + "px";
+
+  jumpAnimInterval = setInterval(() => {
+  jumpFrameIndex = (jumpFrameIndex + 1) % jumpFrames.length;
+  frame = jumpFrames[jumpFrameIndex];
+
+  player.style.backgroundImage = `url('${frame.src}')`;
+  player.style.width = frame.width + "px";
+  player.style.height = frame.height + "px";
+  }, 30); // 100ms per frame (adjust speed as needed)
+}
 
   // Spawn player centered on the platform
   function spawnOnPlatform() {
@@ -186,11 +343,13 @@ let bulletSpeed = 6;       // starts slow
 let bulletInterval = 3000; // starts with longer delay
 
 function increaseDifficulty() {
+  difficulty++;
+  difficultyDisplay.textContent = "Difficulty Level: " + difficulty;
   // Increase bullet speed
-  bulletSpeed += 0.5; 
+  bulletSpeed += 0.8; 
 
   // Spawn bullets more often (min 500ms)
-  bulletInterval = Math.max(500, bulletInterval - 200);
+  bulletInterval = Math.max(500, bulletInterval - 500);
 
   // Restart bullet spawning with new interval
   clearInterval(bulletTimer);
@@ -224,7 +383,15 @@ function spawnBullet() {
 // Move bullets
 function moveBullets() {
   const bullets = document.querySelectorAll('.bullet');
-  const playerRect = player.getBoundingClientRect();
+  const iconRect = player.getBoundingClientRect();
+  const hitboxMarginX = iconRect.width * 0.1;
+  const hitboxMarginY = iconRect.height * 0.1;
+  const playerRect = {
+  left: iconRect.left + hitboxMarginX,
+  right: iconRect.right - hitboxMarginX,
+  top: iconRect.top + hitboxMarginY,
+  bottom: iconRect.bottom - hitboxMarginY
+};
 
   bullets.forEach(bullet => {
     let left = parseFloat(bullet.style.left);
@@ -275,13 +442,10 @@ function takeDamage(amount) {
   if (health < 0) health = 0;
   healthBar.style.width = health + "%";
 
-  // Change player icon to "hit" state
-  player.style.backgroundImage = "url('hit.png')";
-
   // Revert back to normal after 0.8 seconds, unless dead
   if (health > 0) {
     setTimeout(() => {
-      player.style.backgroundImage = "url('myron.png')";
+      player.style.backgroundImage = "url('char/idle-1.png')";
     }, 800);
   } else {
     // Change to dead icon and then show game over
@@ -301,7 +465,5 @@ moveBullets();
 setInterval(increaseDifficulty, 10000);
 
 </script>
-  <p>Use the arrow keys to move the icon. Press 'Up' to jump.</p>
-  <p>Note: The icon will fall due to gravity and can jump.</p>
 </body>
 </html>

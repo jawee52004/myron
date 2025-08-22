@@ -8,15 +8,25 @@ body {
 }
 
 #player {
-  width: 200px;
-  height: 200px;
-  background: url('myron.png') no-repeat center center;
+  width: 100px;
+  height: 100px;
+  background: url('char/idle-1.png') no-repeat center center;
   background-size: contain;
   position: absolute;
   left: 0;
   top: 80px;
   transition: left 0.05s, top 0.05s;
   z-index: 2;
+}
+
+#difficulty {
+  position: absolute;
+  top: 10px;       /* distance from top */
+  right: 10px;     /* distance from right */
+  color: white;    /* make it visible */
+  font-size: 20px;
+  font-weight: bold;
+  z-index: 1000;   /* stay on top of game elements */
 }
 
 #platform {
